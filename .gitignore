@@ -1,0 +1,23 @@
+# dependencies and build output
+node_modules/
+dist/
+.vercel/
+
+# local Claude settings
+.claude/settings.local.json
+
+# reference videos and frames from other designers: not ours to publish
+*.mp4
+blender/ref/
+
+# Blender renders, backups and scratch images (the app's own copies live in app/public/media)
+blender/out/
+blender/_*.png
+*.blend1
+
+# pages and media taken out of the app, kept only locally
+removed/
+
+# logs and build caches
+*.log
+*.tsbuildinfo
