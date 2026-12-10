@@ -1,5 +1,5 @@
 // Offline support: cache the app shell, then serve cached files when the network is down.
-const CACHE = 'loved-ones-v5';
+const CACHE = 'loved-ones-v6';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg'])));
   self.skipWaiting();

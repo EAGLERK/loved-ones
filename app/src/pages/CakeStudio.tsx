@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
-import { ArrowRight, Check, CircleDot, Eraser, Layers, Minus, PaintBucket, PenLine, Plus, RotateCcw, Sparkles, Type, Undo2 } from 'lucide-react';
+import { ArrowRight, Check, Focus, ZoomIn, ZoomOut, CircleDot, Eraser, Layers, Minus, PaintBucket, PenLine, Plus, RotateCcw, Sparkles, Type, Undo2 } from 'lucide-react';
 import CakeCanvas from '../components/CakeCanvas';
 import SendPanel from '../components/SendPanel';
 import { useDraft } from '../lib/store';
@@ -32,13 +32,25 @@ const TOOLS: { id: Tool; label: string; icon: typeof Layers }[] = [
   { id: 'pipe', label: 'Pipe', icon: PenLine },
 ];
 
-const HOME_VIEW = { spin: 0, tilt: 27 };
+const HOME_VIEW = { spin: 0, tilt: 27, zoom: 1 };
+const ZOOM_MIN = 0.7;
+const ZOOM_MAX = 1.9;
+// dev only: ?view=tilt,zoom,spin and ?demo=n set up a scene for camera checks against the Blender reference
+const devParam = (k: string) => (import.meta.env.DEV ? new URLSearchParams(location.search).get(k) : null);
+const startView = () => {
+  const v = devParam('view')?.split(',').map(Number);
+  return v ? { tilt: v[0] ?? 27, zoom: v[1] ?? 1, spin: v[2] ?? 0 } : HOME_VIEW;
+};
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export default function CakeStudio() {
   const { draft, set } = useDraft();
   // every visit, reload included, is a new cake from scratch
-  const [start] = useState(() => defaultCake(draft.occasion));
+  const [start] = useState(() => {
+    const fresh = defaultCake(draft.occasion);
+    const demo = Number(devParam('demo'));
+    return demo ? { ...fresh, layers: demo, iced: true, icing: '#2f6b46', layerFlavours: Array(demo).fill(fresh.flavour) } : fresh;
+  });
   const [ready, setReady] = useState(start === draft.cake);
   useLayoutEffect(() => {
     if (ready) return;
@@ -103,7 +115,7 @@ export default function CakeStudio() {
   };
 
   // ---- the camera: drag to circle the cake, up and down to raise or lower it ----
-  const [view, setView] = useState(HOME_VIEW);
+  const [view, setView] = useState(startView);
   const [orbiting, setOrbiting] = useState(false);
   const drag = useRef<{ id: number; x: number; y: number; spin: number; tilt: number; t: number; v: number } | null>(null);
   const coast = useRef(0);
@@ -111,7 +123,38 @@ export default function CakeStudio() {
   const stopCoast = () => cancelAnimationFrame(coast.current);
   useEffect(() => stopCoast, []);
 
+  // two fingers on the table pinch to zoom; one finger or the mouse turns the view
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; zoom: number } | null>(null);
+  const spread = () => {
+    const [a, b] = [...fingers.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const zoomBy = (k: number) => setView((v) => ({ ...v, zoom: clamp(v.zoom * k, ZOOM_MIN, ZOOM_MAX) }));
+  const stageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // wheel and trackpad pinch (ctrl + wheel) zoom the camera instead of the page
+    const el = stageRef.current!;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') {
+      fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.current.size === 2) {
+        // a second finger turns the drag into a pinch
+        drag.current = null;
+        setOrbiting(true);
+        pinch.current = { d: spread(), zoom: view.zoom };
+        return;
+      }
+    }
     if (e.button !== 0) return;
     // piping draws on the cake, so only the table around it turns the view then
     if (drawing && (e.target as Element).closest('.cake-canvas')) return;
@@ -125,6 +168,12 @@ export default function CakeStudio() {
     setOrbiting(true);
   };
   const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = pinch.current;
+    if (p && fingers.current.size === 2) {
+      setView((v) => ({ ...v, zoom: clamp((p.zoom * spread()) / Math.max(1, p.d), ZOOM_MIN, ZOOM_MAX) }));
+      return;
+    }
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     const spin = d.spin - (e.clientX - d.x) * 0.009;
@@ -132,11 +181,19 @@ export default function CakeStudio() {
     const now = performance.now();
     setView((v) => {
       d.v = (spin - v.spin) / Math.max(8, now - d.t);
-      return { spin, tilt };
+      return { ...v, spin, tilt };
     });
     d.t = now;
   };
   const onUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    fingers.current.delete(e.pointerId);
+    if (pinch.current) {
+      if (fingers.current.size < 2) {
+        pinch.current = null;
+        setOrbiting(false);
+      }
+      return;
+    }
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
@@ -152,10 +209,14 @@ export default function CakeStudio() {
     coast.current = requestAnimationFrame(tick);
   };
   const onKey = (e: ReactKeyboardEvent) => {
+    if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      return zoomBy(e.key === '+' || e.key === '=' ? 1.15 : 1 / 1.15);
+    }
     const k = { ArrowLeft: [0.25, 0], ArrowRight: [-0.25, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key];
     if (!k) return;
     e.preventDefault();
-    setView((v) => ({ spin: v.spin + k[0], tilt: clamp(v.tilt + k[1], 8, 48) }));
+    setView((v) => ({ ...v, spin: v.spin + k[0], tilt: clamp(v.tilt + k[1], 8, 48) }));
   };
 
   const flav = FLAVOURS.find((f) => f.id === cake.flavour)!;
@@ -168,13 +229,14 @@ export default function CakeStudio() {
   return (
     <div
       className={`bench room step-${step}` + (orbiting ? ' is-orbiting' : '') + (drawing ? ' is-piping' : '')}
-      style={{ ['--tilt' as string]: `${tilt}deg`, ['--spin' as string]: `${view.spin}rad`, ['--lights-x' as string]: `${(-view.spin * 320).toFixed(1)}px`, ['--lights-y' as string]: `${((view.tilt - 27) * 2.2).toFixed(1)}px` }}
+      style={{ ['--tilt' as string]: `${tilt}deg`, ['--spin' as string]: `${view.spin}rad`, ['--zoom' as string]: view.zoom, ['--lights-x' as string]: `${(-view.spin * 320).toFixed(1)}px`, ['--lights-y' as string]: `${((view.tilt - 27) * 2.2).toFixed(1)}px` }}
     >
       <div
         className="stage"
+        ref={stageRef}
         tabIndex={0}
         role="application"
-        aria-label="Cake on the table. Drag or use the arrow keys to look around it. Double-click to reset the view."
+        aria-label="Cake on the table. Drag or use the arrow keys to look around it, plus and minus to zoom. Double-click to reset the view."
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -229,6 +291,18 @@ export default function CakeStudio() {
           ))}
         </ol>
       </nav>
+
+      <div className="zoom-ctl" role="group" aria-label="Zoom">
+        <button type="button" aria-label="Zoom in" disabled={view.zoom >= ZOOM_MAX} onClick={() => zoomBy(1.2)}>
+          <ZoomIn size={18} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+        <button type="button" aria-label="Zoom out" disabled={view.zoom <= ZOOM_MIN} onClick={() => zoomBy(1 / 1.2)}>
+          <ZoomOut size={18} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+        <button type="button" aria-label="Reset the view" onClick={() => (stopCoast(), setView(HOME_VIEW))}>
+          <Focus size={18} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+      </div>
 
       {step < 3 && (
         <button type="button" className={'bench-next' + (step === 2 ? ' go-send' : '')} disabled={!stacked} onClick={() => goTo((step + 1) as Step)}>

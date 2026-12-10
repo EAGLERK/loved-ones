@@ -27,7 +27,7 @@ interface Props {
 
 export default function CakeCanvas({ design, replayKey, replay, drawing, drawColor, onStroke, onDone, settle, label, spin = 0, tilt = 27 }: Props) {
   const depthRef = useRef(1);
-  depthRef.current = Math.min(1.6, Math.max(0.12, Math.tan((tilt * Math.PI) / 180) / Math.tan((27 * Math.PI) / 180)));
+  depthRef.current = Math.min(2.4, Math.max(0.12, Math.tan((tilt * Math.PI) / 180) / Math.tan((27 * Math.PI) / 180)));
   const spinRef = useRef(spin);
   spinRef.current = spin;
   const [settled, setSettled] = useState(false);
@@ -140,7 +140,7 @@ export default function CakeCanvas({ design, replayKey, replay, drawing, drawCol
   const toCake = (e: React.PointerEvent) => {
     const r = canvas.current!.getBoundingClientRect();
     // the canvas shows the cake slightly shrunk and raised by its layers; map back to cake space
-    const v = cakeView(designRef.current);
+    const v = cakeView(designRef.current, depthRef.current);
     const x = ((e.clientX - r.left) / r.width) * S, y = ((e.clientY - r.top) / r.height) * S;
     const cx = (x - v.ox) / v.k - S / 2, cy = (y - v.oy) / v.k - S / 2;
     // undo the turntable so strokes land where the finger is on the turned cake

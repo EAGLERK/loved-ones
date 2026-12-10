@@ -491,7 +491,7 @@ export function renderCake(ctx: CanvasRenderingContext2D, d: CakeDesign, p: Prog
   const n = layerCount(d);
   const iced = d.iced ?? true;
   const h = stackHeight(n);
-  const v = cakeView(d);
+  const v = cakeView(d, depth);
 
   const turn = (cy = C) => {
     if (!spin) return;
@@ -770,8 +770,9 @@ function stackHeight(n: number) {
 }
 
 /** Maps cake space to the canvas: canvas = (ox + k·x, oy + k·y). */
-export function cakeView(d: CakeDesign) {
-  const h = stackHeight(layerCount(d));
+/** Where the cake sits in the canvas: the board centre always lands on the same spot (the camera's pivot). */
+export function cakeView(d: CakeDesign, depth = 1) {
+  const h = stackHeight(layerCount(d)) * depth;
   const k = VIEW_K;
   return { k, ox: C * (1 - k), oy: BOARD_SCREEN_Y - k * (C + h + 4) };
 }

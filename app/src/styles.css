@@ -2293,20 +2293,26 @@ main {
 }
 .stage-anchor {
   position: relative;
-  width: min(88vw, calc(100dvh - 230px), 720px);
+  /* zoom moves the camera in and out, so the cake is redrawn larger rather than blown up */
+  width: calc(min(88vw, calc(100dvh - 230px), 720px) * var(--zoom, 1));
+  /* the board centre is pinned to one spot on screen, so zooming pushes straight in on it */
+  position: absolute;
+  left: 50%;
+  top: var(--pivot-y, 57%);
+  translate: -50% -60.33%;
   transition: transform 0.9s var(--ease-out);
 }
 .bench .stage-anchor .cake-canvas,
 .bench .stage-anchor .cake-canvas.is-drawing {
   width: 100%;
   transform: perspective(1500px) rotateX(var(--tilt));
-  transform-origin: 50% 58%;
+  transform-origin: 50% 60.33%;
 }
 /* the table pivots on the same point as the cake board, with the same lens */
 .stage-table {
   position: absolute;
   left: 50%;
-  top: 58%;
+  top: 60.33%;
   width: calc(var(--table-r) * 2);
   height: calc(var(--table-r) * 2);
   margin: calc(var(--table-r) * -1) 0 0 calc(var(--table-r) * -1);
@@ -2319,7 +2325,8 @@ main {
 .stage-table i {
   position: absolute;
   inset: 0;
-  transform: rotate(var(--spin));
+  /* zoom scales the grain inside the table rather than the table itself, so its near edge never passes the camera */
+  transform: rotate(var(--spin)) scale(var(--zoom, 1));
   background: url('/media/tabletop.jpg') center / 760px;
 }
 /* lamp pool in the middle, falling off into the dark at the rim (both round, so they don't need to turn) */
@@ -2654,7 +2661,7 @@ main {
     gap: 6px;
   }
   .stage-anchor {
-    width: min(98vw, calc(100dvh - 300px), 560px);
+    width: calc(min(98vw, calc(100dvh - 300px), 560px) * var(--zoom, 1));
   }
   .bench-next {
     top: auto;
@@ -2762,5 +2769,59 @@ main {
   }
   .bench.step-2 .bench-hint:not(.bench-empty) {
     top: calc(116px + env(safe-area-inset-top));
+  }
+}
+
+/* zoom buttons, stacked on the right edge */
+.zoom-ctl {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+.zoom-ctl button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #f7efe4;
+  cursor: pointer;
+}
+.zoom-ctl button:hover:not(:disabled) {
+  background: rgba(255, 244, 226, 0.12);
+}
+.zoom-ctl button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.bench.step-3 .zoom-ctl {
+  display: none;
+}
+@media (max-width: 899px) {
+  .zoom-ctl {
+    right: 10px;
+    top: 42%;
+  }
+  .zoom-ctl button {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (max-width: 899px) {
+  .bench.room {
+    --pivot-y: 52%;
   }
 }
