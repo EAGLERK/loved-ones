@@ -1,4 +1,5 @@
 import { useRoute } from './lib/router';
+import MusicToggle from './components/MusicToggle';
 import CakeStudio from './pages/CakeStudio';
 import Open from './pages/Open';
 
@@ -8,10 +9,16 @@ import Open from './pages/Open';
  */
 export default function App() {
   const { path, param } = useRoute();
-  if (path === '/open') return <Open token={param} />;
   return (
-    <main id="main" tabIndex={-1}>
-      <CakeStudio />
-    </main>
+    <>
+      {path === '/open' ? (
+        <Open token={param} />
+      ) : (
+        <main id="main" tabIndex={-1}>
+          <CakeStudio />
+        </main>
+      )}
+      <MusicToggle />
+    </>
   );
 }

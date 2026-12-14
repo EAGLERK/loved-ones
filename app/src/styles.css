@@ -1047,6 +1047,7 @@ main {
   height: 100dvh;
   min-height: 560px;
   overflow: hidden;
+  overflow: clip; /* hidden still lets focus scroll the room out of view */
   color: #f7efe4;
 }
 .bench::before {
@@ -2823,5 +2824,40 @@ main {
 @media (max-width: 899px) {
   .bench.room {
     --pivot-y: 52%;
+  }
+}
+
+/* music on and off: bottom left on desktop, above the zoom buttons on phones */
+.music-btn {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: #f7efe4;
+  cursor: pointer;
+}
+.music-btn:hover {
+  background: rgba(255, 244, 226, 0.16);
+}
+@media (max-width: 899px) {
+  .music-btn {
+    left: auto;
+    right: 10px;
+    bottom: auto;
+    top: calc(42% - 112px);
+    width: 44px;
+    height: 44px;
+  }
+  .open-page ~ .music-btn {
+    top: 12px;
   }
 }
