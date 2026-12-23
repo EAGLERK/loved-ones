@@ -115,7 +115,10 @@ export default function CakeCanvas({ design, replayKey, replay, drawing, drawCol
     let i = 0, start = performance.now(), raf = 0;
     const tick = (now: number) => {
       const layer = layers[i];
-      const t = Math.min(1, (now - start) / DURATION[layer]);
+      // a quarter second per letter, so long messages are not rushed
+      const letters = design.message.replace(/\s/g, '').length;
+      const ms = layer === 'message' ? Math.min(6000, Math.max(1200, letters * 240)) : DURATION[layer];
+      const t = Math.min(1, (now - start) / ms);
       progress.current = { ...progress.current, [layer]: t };
       const tp = paint();
       setTip(tp ?? null);

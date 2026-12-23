@@ -126,9 +126,11 @@ function maxRadius(poly: Pt[]) {
   return Math.max(...poly.map(([x, y]) => Math.hypot(x - C, y - C)));
 }
 
-/* ---------- message (rendered once, revealed left to right) ---------- */
+/* ---------- message (rendered once, then piped on one letter at a time) ---------- */
 
-interface MsgLine { x0: number; w: number; y0: number; y1: number; tipY: Float32Array }
+/** one letter of the message: its slice of the line, from a to b (offsets from x0) */
+interface MsgGlyph { a: number; b: number }
+interface MsgLine { x0: number; w: number; y0: number; y1: number; tipY: Float32Array; glyphs: MsgGlyph[]; canvas: HTMLCanvasElement }
 interface MsgLayer { canvas: HTMLCanvasElement; lines: MsgLine[]; box: { x0: number; x1: number; y0: number; y1: number } | null }
 const msgCache = new Map<string, MsgLayer>();
 
@@ -180,31 +182,37 @@ function messageLayer(d: CakeDesign, dpr: number, maxW: number): MsgLayer {
   const lw = Math.max(2, size * 0.07);
 
   // Light pass, then the base colour shifted down-right so a highlight stays on the upper-left rim.
-  lines.forEach((l, i) => {
-    const y = top + i * lh;
-    ctx.fillStyle = shade(d.pipe, 0.55);
-    ctx.strokeStyle = shade(d.pipe, 0.55);
-    ctx.lineWidth = lw;
-    ctx.fillText(l, C, y);
-    ctx.strokeText(l, C, y);
-  });
-  ctx.globalCompositeOperation = 'source-atop';
-  lines.forEach((l, i) => {
-    const y = top + i * lh;
-    ctx.fillStyle = d.pipe;
-    ctx.strokeStyle = d.pipe;
-    ctx.fillText(l, C + 1.6, y + 1.6);
-    ctx.strokeText(l, C + 1.6, y + 1.6);
-  });
-  ctx.globalCompositeOperation = 'destination-over';
-  lines.forEach((l, i) => {
-    const y = top + i * lh;
-    ctx.fillStyle = 'rgba(20,8,4,0.38)';
-    ctx.strokeStyle = 'rgba(20,8,4,0.38)';
-    ctx.fillText(l, C + 2.5, y + 4);
-    ctx.strokeText(l, C + 2.5, y + 4);
-  });
-  ctx.globalCompositeOperation = 'source-over';
+  const paintLines = (g: CanvasRenderingContext2D, which: number[]) => {
+    g.font = fontOf(size);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = lw;
+    const pass = (fill: string, dx: number, dy: number) =>
+      which.forEach((i) => {
+        g.fillStyle = fill;
+        g.strokeStyle = fill;
+        g.fillText(lines[i], C + dx, top + i * lh + dy);
+        g.strokeText(lines[i], C + dx, top + i * lh + dy);
+      });
+    pass(shade(d.pipe, 0.55), 0, 0);
+    g.globalCompositeOperation = 'source-atop';
+    pass(d.pipe, 1.6, 1.6);
+    g.globalCompositeOperation = 'destination-over';
+    pass('rgba(20,8,4,0.38)', 2.5, 4);
+    g.globalCompositeOperation = 'source-over';
+  };
+  paintLines(ctx, lines.map((_, i) => i));
+  // each line also gets a layer of its own, so piping one line never shows bits of the next
+  const lineCanvas = (i: number) => {
+    const c = document.createElement('canvas');
+    c.width = S * dpr;
+    c.height = S * dpr;
+    const g = c.getContext('2d')!;
+    g.scale(dpr, dpr);
+    paintLines(g, [i]);
+    return c;
+  };
 
   // Work out where the nozzle sits for every column so it follows the letters.
   const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -227,7 +235,17 @@ function messageLayer(d: CakeDesign, dpr: number, maxW: number): MsgLayer {
       if (found >= 0) last = found + size * 0.08;
       tipY[k] = last;
     }
-    out.push({ x0, w, y0, y1, tipY });
+    // letter edges: the end of each prefix of the line; a space joins the letter after it
+    const glyphs: MsgGlyph[] = [];
+    const start = (w - ctx.measureText(l).width) / 2;
+    let prev = 0;
+    for (let c = 1; c <= l.length; c++) {
+      if (l[c - 1] === ' ') continue;
+      const end = c === l.length ? w : start + ctx.measureText(l.slice(0, c)).width;
+      glyphs.push({ a: prev, b: end });
+      prev = end;
+    }
+    out.push({ x0, w, y0, y1, tipY, glyphs, canvas: lineCanvas(i) });
     box = box
       ? { x0: Math.min(box.x0, x0), x1: Math.max(box.x1, x0 + w), y0: Math.min(box.y0, y0), y1: Math.max(box.y1, y1) }
       : { x0, x1: x0 + w, y0, y1 };
@@ -726,20 +744,41 @@ export function renderCake(ctx: CanvasRenderingContext2D, d: CakeDesign, p: Prog
 
   // message
   if (msg && p.message > 0) {
-    const widths = msg.lines.map((l) => l.w);
-    const total = widths.reduce((a, b) => a + b, 0);
-    let budget = Math.min(1, p.message) * total;
+    // each letter is piped on by itself: it swells into place, then the nozzle moves to the next
+    const count = msg.lines.reduce((n, l) => n + l.glyphs.length, 0);
+    const at = Math.min(1, p.message) * count;
+    let n = 0;
     for (const l of msg.lines) {
-      const show = Math.min(l.w, budget);
-      budget -= show;
-      if (show <= 0) break;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(l.x0 - 6, l.y0 - 10, show + 6, l.y1 - l.y0 + 24);
-      ctx.clip();
-      ctx.drawImage(msg.canvas, 0, 0, S, S);
-      ctx.restore();
-      if (p.message < 1 && show < l.w) tip = { x: l.x0 + show, y: l.tipY[Math.min(l.tipY.length - 1, Math.floor(show))] };
+      const slice = (a: number, b: number, k: number) => {
+        const pad = (i: number) => (i === 0 ? 6 : 0);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(l.x0 + a - pad(a), 0, b - a + pad(a) + (b >= l.w ? 6 : 0), S);
+        ctx.clip();
+        if (k < 1) {
+          // a fresh blob of icing: grows from the nozzle and settles
+          const e = 1 - (1 - k) ** 3;
+          const cx = l.x0 + (a + b) / 2, cy = (l.y0 + l.y1) / 2;
+          ctx.globalAlpha = Math.min(1, k * 2.5);
+          ctx.translate(cx, cy);
+          ctx.scale(0.55 + 0.45 * e, 0.55 + 0.45 * e);
+          ctx.translate(-cx, -cy);
+        }
+        ctx.drawImage(l.canvas, 0, 0, S, S);
+        ctx.restore();
+      };
+      const done = Math.max(0, Math.min(l.glyphs.length, Math.floor(at - n)));
+      if (done > 0) slice(0, l.glyphs[done - 1].b, 1);
+      const g = l.glyphs[done];
+      if (g && at - n > done) {
+        const k = at - n - done;
+        slice(g.a, g.b, k);
+        if (p.message < 1) {
+          const x = g.a + (g.b - g.a) * Math.min(1, k * 1.2);
+          tip = { x: l.x0 + x, y: l.tipY[Math.min(l.tipY.length - 1, Math.floor(x))] };
+        }
+      }
+      n += l.glyphs.length;
     }
     if (p.message < 1 && !tip && msg.lines.length) {
       const l = msg.lines[msg.lines.length - 1];
