@@ -112,32 +112,38 @@ export default function Open({ token }: { token: string }) {
           />
         )
       ) : (
-        <section className="reveal">
-          {g.kind === 'cake' && g.cake ? (
-            <>
-              <div className="reveal-cake wood">
-                <CakeCanvas settle design={g.cake} replay="all" replayKey={replay} label={`A cake from ${g.from}${g.cake.message ? ` that says ${g.cake.message}` : ''}`} />
-              </div>
-              <button type="button" className="chip-btn" onClick={() => setReplay((r) => r + 1)}>
-                <Play size={16} aria-hidden="true" /> Watch it piped again
-              </button>
-            </>
-          ) : g.card ? (
-            <>
-              <div className="reveal-card">
-                <GiftCard card={g.card} to={g.to} from={g.from} />
-              </div>
-            </>
-          ) : null}
+        <section className={'reveal' + (g.giftCard ? ' has-side' : '')}>
+          <div className="reveal-pair">
+            <div className="reveal-col">
+              {g.kind === 'cake' && g.cake ? (
+                <>
+                  <div className="reveal-cake wood">
+                    <CakeCanvas settle design={g.cake} replay="all" replayKey={replay} label={`A cake from ${g.from}${g.cake.message ? ` that says ${g.cake.message}` : ''}`} />
+                  </div>
+                  <button type="button" className="chip-btn" onClick={() => setReplay((r) => r + 1)}>
+                    <Play size={16} aria-hidden="true" /> Watch it piped again
+                  </button>
+                </>
+              ) : g.card ? (
+                <div className="reveal-card">
+                  <GiftCard card={g.card} to={g.to} from={g.from} />
+                </div>
+              ) : null}
+            </div>
 
-          {g.giftCard && <GiftCardReveal card={g.giftCard} from={g.from} />}
-
-          {g.note && (
-            <figure className="note">
-              <blockquote>{g.note}</blockquote>
-              <figcaption>{g.from}</figcaption>
-            </figure>
-          )}
+            {/* with a gift card, the card and the note sit beside the cake on wide screens */}
+            {(g.giftCard || g.note) && (
+              <div className="reveal-col">
+                {g.giftCard && <GiftCardReveal card={g.giftCard} from={g.from} />}
+                {g.note && (
+                  <figure className="note">
+                    <blockquote>{g.note}</blockquote>
+                    <figcaption>{g.from}</figcaption>
+                  </figure>
+                )}
+              </div>
+            )}
+          </div>
           <a className="btn secondary" href="#/">
             Send one back
           </a>

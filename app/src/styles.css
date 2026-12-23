@@ -2986,3 +2986,25 @@ main {
 .send-card .send-field input {
   height: 44px;
 }
+
+/* reveal: cake on the left, gift card and note on the right when there is room */
+.reveal-pair,
+.reveal-col {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: 100%;
+}
+@media (min-width: 900px) {
+  .reveal.has-side {
+    max-width: 1080px;
+  }
+  .reveal.has-side .reveal-pair {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 56px;
+  }
+  .reveal.has-side .gc {
+    margin-top: 0;
+  }
+}
