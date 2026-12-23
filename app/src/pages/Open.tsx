@@ -4,6 +4,7 @@ import WrappedBox from '../components/WrappedBox';
 import CakeCanvas from '../components/CakeCanvas';
 import GiftCard from '../components/GiftCard';
 import Snow from '../components/Snow';
+import GiftCardReveal from '../components/GiftCardReveal';
 import { decodeGift } from '../lib/gift';
 import type { Gift } from '../lib/types';
 import { LogoMark } from '../components/LogoMark';
@@ -85,7 +86,7 @@ export default function Open({ token }: { token: string }) {
             fromName={g.from}
             title={`A gift from ${g.from}.`}
             subtitle="Wrapped by hand. Open it the same way."
-            openCaption={g.kind === 'cake' ? `${g.from} decorated this cake for you.` : `${g.from} made you a card.`}
+            openCaption={g.kind === 'cake' ? `${g.from} decorated this cake for you${g.giftCard ? ', and tucked a gift card in with it' : ''}.` : `${g.from} made you a card.`}
             gift={
               g.kind === 'cake' && g.cake ? (
                 <CakeCanvas design={g.cake} replay="all" replayKey={1} label={`A cake from ${g.from}${g.cake.message ? ` that says ${g.cake.message}` : ''}`} />
@@ -128,6 +129,8 @@ export default function Open({ token }: { token: string }) {
               </div>
             </>
           ) : null}
+
+          {g.giftCard && <GiftCardReveal card={g.giftCard} from={g.from} />}
 
           {g.note && (
             <figure className="note">

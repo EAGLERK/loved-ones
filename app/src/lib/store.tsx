@@ -3,7 +3,18 @@ import type { CakeDesign, Occasion, WrapId } from './types';
 import { defaultCake } from './catalog';
 
 
-export interface SendForm { to: string; from: string; contact: string; note: string; wrap: WrapId; deliver: string }
+export interface SendForm {
+  to: string;
+  from: string;
+  contact: string;
+  note: string;
+  wrap: WrapId;
+  deliver: string;
+  withCard: boolean;
+  cardStore: string;
+  cardAmount: string;
+  cardCode: string;
+}
 
 interface Draft {
   occasion: Occasion;
@@ -16,7 +27,7 @@ function initial(): Draft {
   return {
     occasion,
     cake: defaultCake(occasion),
-    send: { to: '', from: '', contact: '', note: '', wrap: occasion === 'christmas' ? 'berry' : 'midnight', deliver: '' },
+    send: { to: '', from: '', contact: '', note: '', wrap: occasion === 'christmas' ? 'berry' : 'midnight', deliver: '', withCard: false, cardStore: '', cardAmount: '', cardCode: '' },
   };
 }
 

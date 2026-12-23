@@ -52,4 +52,13 @@ export interface Gift {
   wrap: WrapId;
   deliver: string;
   createdAt: number;
+  /** A gift card the sender bought elsewhere; shown to the recipient after unwrapping. */
+  giftCard?: GiftCardCode;
+}
+
+export interface GiftCardCode {
+  store: string;
+  amount: string;
+  /** The code, or a link to redeem it. */
+  code: string;
 }

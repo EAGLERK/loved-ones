@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { Check, Copy, Eye, Mail, MessageCircle, Plus, Share2 } from 'lucide-react';
+import { Check, Copy, Eye, Gift, Mail, MessageCircle, Plus, Share2 } from 'lucide-react';
 import { useDraft } from '../lib/store';
 import { NEW_YEAR, WRAPS } from '../lib/catalog';
 import { deliveryOptions, encodeGift, formatDay, giftUrl, newId } from '../lib/gift';
-import type { Gift, Occasion } from '../lib/types';
+import type { Gift as GiftData, Occasion } from '../lib/types';
 
-type Errors = Partial<Record<'to' | 'from' | 'contact', string>>;
+type Errors = Partial<Record<'to' | 'from' | 'contact' | 'cardStore' | 'cardCode', string>>;
 
 /** Step 3: who the cake is for, when they can open it, the paper, then the link. */
 export default function SendPanel({ onStartOver }: { onStartOver: () => void }) {
@@ -14,10 +14,14 @@ export default function SendPanel({ onStartOver }: { onStartOver: () => void }) 
   const { send, cake } = draft;
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<{ to: string; from: string; token: string; contact: string; deliver: string } | null>(null);
+  const [sent, setSent] = useState<{ to: string; from: string; token: string; contact: string; deliver: string; card: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
   const days = useMemo(deliveryOptions, []);
-  const upd = (patch: Partial<typeof send>) => set((d) => ({ ...d, send: { ...d.send, ...patch } }));
+  const upd = (patch: Partial<typeof send>) => {
+    set((d) => ({ ...d, send: { ...d.send, ...patch } }));
+    // a field's error goes away as soon as it is edited
+    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in patch))));
+  };
   const setOccasion = (o: Occasion) =>
     set((d) => ({
       ...d,
@@ -32,11 +36,15 @@ export default function SendPanel({ onStartOver }: { onStartOver: () => void }) 
     if (!send.from.trim()) e.from = 'Add your name so they know who made it.';
     const c = send.contact.trim();
     if (c && !/^\+?[\d\s-]{10,15}$/.test(c) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) e.contact = 'Enter a phone number (10+ digits) or an email address, or leave it empty.';
+    if (send.withCard) {
+      if (!send.cardStore.trim()) e.cardStore = 'Add the store, so they know where to use it.';
+      if (!send.cardCode.trim()) e.cardCode = 'Paste the code or redeem link from the gift card you bought.';
+    }
     setErrors(e);
     const first = Object.keys(e)[0];
     if (first) return document.getElementById(`f-${first}`)?.focus();
     setBusy(true);
-    const gift: Gift = {
+    const gift: GiftData = {
       v: 1,
       id: newId(),
       kind: 'cake',
@@ -48,15 +56,16 @@ export default function SendPanel({ onStartOver }: { onStartOver: () => void }) 
       wrap: send.wrap,
       deliver: send.deliver,
       createdAt: Date.now(),
+      ...(send.withCard && { giftCard: { store: send.cardStore.trim(), amount: send.cardAmount.trim(), code: send.cardCode.trim() } }),
     };
     const token = await encodeGift(gift);
     setBusy(false);
-    setSent({ to: gift.to, from: gift.from, token, contact: c, deliver: gift.deliver });
+    setSent({ to: gift.to, from: gift.from, token, contact: c, deliver: gift.deliver, card: !!gift.giftCard });
   };
 
   if (sent) {
     const url = giftUrl(sent.token);
-    const text = `${sent.from} made you a cake. Open it here: ${url}`;
+    const text = `${sent.from} made you a cake${sent.card ? ', with a gift card inside' : ''}. Open it here: ${url}`;
     const isEmail = sent.contact.includes('@');
     const phone = sent.contact.replace(/[^\d]/g, '');
     const wa = `https://wa.me/${!isEmail && phone ? (phone.length === 10 ? '91' + phone : phone) : ''}?text=${encodeURIComponent(text)}`;
@@ -153,6 +162,30 @@ export default function SendPanel({ onStartOver }: { onStartOver: () => void }) 
             </button>
           ))}
         </Choices>
+
+        <Choices label="Gift card">
+          <Chip on={!send.withCard} onClick={() => upd({ withCard: false })}>
+            No gift card
+          </Chip>
+          <Chip on={send.withCard} onClick={() => upd({ withCard: true })}>
+            <Gift size={15} strokeWidth={1.8} aria-hidden="true" /> Add one I bought
+          </Chip>
+        </Choices>
+        {send.withCard && (
+          <div className="send-card">
+            <div className="send-card-row">
+              <Field id="cardStore" label="Store" error={errors.cardStore}>
+                <input id="f-cardStore" value={send.cardStore} maxLength={40} placeholder="Amazon, Starbucks…" autoComplete="off" onChange={(e) => upd({ cardStore: e.target.value })} />
+              </Field>
+              <Field id="cardAmount" label="Value" hint="Optional">
+                <input id="f-cardAmount" value={send.cardAmount} maxLength={16} placeholder="₹1,000" autoComplete="off" onChange={(e) => upd({ cardAmount: e.target.value })} />
+              </Field>
+            </div>
+            <Field id="cardCode" label="Code or redeem link" error={errors.cardCode} hint="Buy the card from the store first. Anyone with the gift link can see this code, so send the link only to them.">
+              <input id="f-cardCode" value={send.cardCode} maxLength={300} spellCheck={false} autoComplete="off" onChange={(e) => upd({ cardCode: e.target.value })} />
+            </Field>
+          </div>
+        )}
 
         <button type="submit" className="send-btn primary block" disabled={busy}>
           {busy ? 'Wrapping…' : 'Wrap it and get the link'}
