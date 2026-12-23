@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Check, Copy, Eye, Gift, Mail, MessageCircle, Plus, Share2 } from 'lucide-react';
 import { useDraft } from '../lib/store';
-import { NEW_YEAR, WRAPS } from '../lib/catalog';
+import { GIFT_CARD_STORES, NEW_YEAR, WRAPS } from '../lib/catalog';
 import { deliveryOptions, encodeGift, formatDay, giftUrl, newId } from '../lib/gift';
 import type { Gift as GiftData, Occasion } from '../lib/types';
 
-type Errors = Partial<Record<'to' | 'from' | 'contact' | 'cardStore' | 'cardCode', string>>;
+type Errors = Partial<Record<'to' | 'from' | 'contact' | 'cardStore' | 'cardStoreName' | 'cardCode', string>>;
 
 /** Step 3: who the cake is for, when they can open it, the paper, then the link. */
 export default function SendPanel({ onStartOver }: { onStartOver: () => void }) {
@@ -37,7 +37,8 @@ export default function SendPanel({ onStartOver }: { onStartOver: () => void }) 
     const c = send.contact.trim();
     if (c && !/^\+?[\d\s-]{10,15}$/.test(c) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) e.contact = 'Enter a phone number (10+ digits) or an email address, or leave it empty.';
     if (send.withCard) {
-      if (!send.cardStore.trim()) e.cardStore = 'Add the store, so they know where to use it.';
+      if (!send.cardStore) e.cardStore = 'Pick the store, so they know where to use it.';
+      else if (send.cardStore === 'Other' && !send.cardStoreName.trim()) e.cardStoreName = 'Type the store name.';
       if (!send.cardCode.trim()) e.cardCode = 'Paste the code or redeem link from the gift card you bought.';
     }
     setErrors(e);
@@ -56,7 +57,7 @@ export default function SendPanel({ onStartOver }: { onStartOver: () => void }) 
       wrap: send.wrap,
       deliver: send.deliver,
       createdAt: Date.now(),
-      ...(send.withCard && { giftCard: { store: send.cardStore.trim(), amount: send.cardAmount.trim(), code: send.cardCode.trim() } }),
+      ...(send.withCard && { giftCard: { store: send.cardStore === 'Other' ? send.cardStoreName.trim() : send.cardStore, amount: send.cardAmount.trim(), code: send.cardCode.trim() } }),
     };
     const token = await encodeGift(gift);
     setBusy(false);
@@ -175,12 +176,25 @@ export default function SendPanel({ onStartOver }: { onStartOver: () => void }) 
           <div className="send-card">
             <div className="send-card-row">
               <Field id="cardStore" label="Store" error={errors.cardStore}>
-                <input id="f-cardStore" value={send.cardStore} maxLength={40} placeholder="Amazon, Starbucks…" autoComplete="off" onChange={(e) => upd({ cardStore: e.target.value })} />
+                <select id="f-cardStore" value={send.cardStore} onChange={(e) => upd({ cardStore: e.target.value })}>
+                  <option value="" disabled>
+                    Choose a store
+                  </option>
+                  {GIFT_CARD_STORES.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                  <option value="Other">Other…</option>
+                </select>
               </Field>
-              <Field id="cardAmount" label="Value" hint="Optional">
+              <Field id="cardAmount" label="Value" optional>
                 <input id="f-cardAmount" value={send.cardAmount} maxLength={16} placeholder="₹1,000" autoComplete="off" onChange={(e) => upd({ cardAmount: e.target.value })} />
               </Field>
             </div>
+            {send.cardStore === 'Other' && (
+              <Field id="cardStoreName" label="Store name" error={errors.cardStoreName}>
+                <input id="f-cardStoreName" value={send.cardStoreName} maxLength={40} autoComplete="off" onChange={(e) => upd({ cardStoreName: e.target.value })} />
+              </Field>
+            )}
             <Field id="cardCode" label="Code or redeem link" error={errors.cardCode} hint="Buy the card from the store first. Anyone with the gift link can see this code, so send the link only to them.">
               <input id="f-cardCode" value={send.cardCode} maxLength={300} spellCheck={false} autoComplete="off" onChange={(e) => upd({ cardCode: e.target.value })} />
             </Field>
@@ -195,10 +209,13 @@ export default function SendPanel({ onStartOver }: { onStartOver: () => void }) 
   );
 }
 
-function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: ReactNode }) {
+function Field({ id, label, hint, error, optional, children }: { id: string; label: string; hint?: string; error?: string; optional?: boolean; children: ReactNode }) {
   return (
     <div className={'send-field' + (error ? ' has-error' : '')}>
-      <label htmlFor={`f-${id}`}>{label}</label>
+      <label htmlFor={`f-${id}`}>
+        {label}
+        {optional && <span className="send-opt"> optional</span>}
+      </label>
       {children}
       {error ? (
         <p className="send-error" role="alert">

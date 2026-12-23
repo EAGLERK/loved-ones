@@ -24,6 +24,9 @@ export const SHAPES: { id: CakeShape; name: string }[] = [
   { id: 'heart', name: 'Heart' },
 ];
 
+/** Stores in the gift card dropdown; anything else goes through Other. */
+export const GIFT_CARD_STORES = ['Amazon', 'Flipkart', 'Myntra', 'Nykaa', 'Swiggy', 'Zomato', 'Starbucks', 'BookMyShow', 'Apple', 'Google Play', 'Croma', 'Tanishq'];
+
 export const SIZES: { id: CakeSize; name: string; scale: number }[] = [
   { id: 'half', name: 'Small', scale: 0.84 },
   { id: 'one', name: 'Medium', scale: 0.93 },

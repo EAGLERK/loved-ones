@@ -12,6 +12,8 @@ export interface SendForm {
   deliver: string;
   withCard: boolean;
   cardStore: string;
+  /** typed store name when the dropdown is on Other */
+  cardStoreName: string;
   cardAmount: string;
   cardCode: string;
 }
@@ -27,7 +29,7 @@ function initial(): Draft {
   return {
     occasion,
     cake: defaultCake(occasion),
-    send: { to: '', from: '', contact: '', note: '', wrap: occasion === 'christmas' ? 'berry' : 'midnight', deliver: '', withCard: false, cardStore: '', cardAmount: '', cardCode: '' },
+    send: { to: '', from: '', contact: '', note: '', wrap: occasion === 'christmas' ? 'berry' : 'midnight', deliver: '', withCard: false, cardStore: '', cardStoreName: '', cardAmount: '', cardCode: '' },
   };
 }
 

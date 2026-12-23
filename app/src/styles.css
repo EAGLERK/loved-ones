@@ -2941,3 +2941,48 @@ main {
 .gc-redeem .btn svg {
   vertical-align: -3px;
 }
+
+/* gift card fields: labels and boxes line up across the row whatever is under them */
+.send-card-row {
+  align-items: start;
+}
+.send-card .send-field {
+  align-content: start;
+}
+.send-opt {
+  font-weight: 400;
+  color: rgba(247, 239, 228, 0.55);
+}
+.send-field select {
+  width: 100%;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 38px 0 13px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-line);
+  background: rgba(10, 5, 2, 0.35) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23f7efe4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.send-field select:invalid,
+.send-field select:has(option[value='']:checked) {
+  color: rgba(255, 255, 255, 0.5);
+}
+.send-field select option {
+  color: #1d120b;
+  background: #f7efe4;
+}
+.send-field select:focus {
+  outline: 2px solid rgba(246, 222, 164, 0.7);
+  outline-offset: 1px;
+}
+.send-field.has-error select {
+  border-color: #ff9c8a;
+}
+.send-card .send-field input {
+  height: 44px;
+}
